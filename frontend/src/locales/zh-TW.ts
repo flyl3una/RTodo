@@ -240,6 +240,7 @@ export default {
     selectGroups: '選擇任務組',
     selectTags: '選擇標籤',
     selectStatuses: '選擇狀態',
+    dateRange: '時間範圍',
   },
 
   attachment: {

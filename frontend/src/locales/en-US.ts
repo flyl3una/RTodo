@@ -253,6 +253,7 @@ export default {
     selectGroups: 'Select Groups',
     selectTags: 'Select Tags',
     selectStatuses: 'Select Statuses',
+    dateRange: 'Date Range',
   },
 
   attachment: {

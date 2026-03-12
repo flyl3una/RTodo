@@ -267,6 +267,7 @@ export default {
     selectGroups: '选择任务组',
     selectTags: '选择标签',
     selectStatuses: '选择状态',
+    dateRange: '时间范围',
   },
 
   // 附件相关

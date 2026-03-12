@@ -240,6 +240,7 @@ export default {
     selectGroups: 'グループを選択',
     selectTags: 'タグを選択',
     selectStatuses: 'ステータスを選択',
+    dateRange: '期間範囲',
   },
 
   attachment: {

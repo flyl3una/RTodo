@@ -561,6 +561,30 @@ const reportText = computed(() => {
     return '';
   }
 
+  // 在内容最前面显示当前选择的时间范围
+  let dateRangeText = '';
+  const { startDate, endDate } = dateRangeFilter.value;
+
+  if (startDate && endDate) {
+    // 格式化日期为 yyyy-mm-dd 格式
+    const formatYMD = (timestamp: number) => {
+      const date = new Date(timestamp);
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    const startStr = formatYMD(startDate);
+    const endStr = formatYMD(endDate);
+    dateRangeText = `${startStr} ${t('common.to')} ${endStr}`;
+  }
+
+  if (dateRangeText) {
+    lines.push(`📅 ${t('stats.dateRange')}: ${dateRangeText}`);
+    lines.push(''); // 空行分隔
+  }
+
   // Helper function to add task metadata
   function addTaskMeta(task: any, targetLines: string[]) {
     if (!showDetails) return;
