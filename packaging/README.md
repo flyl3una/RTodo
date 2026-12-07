@@ -90,24 +90,31 @@ bash scripts/package-macos.sh --version 0.2.0 --arch x86_64
 
 ### `ci.yml`
 
-在 `windows-latest`、`ubuntu-24.04`、`macos-15` 上执行（`push` 到 `main`/`master`、
-`pull_request`、`workflow_dispatch` 触发）：
+只在 `pull_request` 与 `workflow_dispatch` 时运行，在 `windows-latest`、
+`ubuntu-24.04`、`macos-15` 上执行：
 
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
 - UI 示例与主程序构建
 
+> `ci.yml` **不监听 push**。push 到 `main`/`master` 由 `package.yml` 负责，
+> 它内部已有同样的 `check` job。两个 workflow 都监听 push 会让同一次提交
+> 出现两条重复流水线，所以这里刻意收敛到 PR。
+
 ### `package.yml`
 
 触发条件：
 
-- push 到 `main` / `master`：构建全部平台产物，作为 Actions artifact 保存 30 天；
+- push 到 `main` / `master`：先跑 `check`，再构建全部平台产物，作为 Actions
+  artifact 保存 30 天；
 - push tag `v*`：构建并创建 GitHub Release（附带 `SHA256SUMS.txt`）；
 - `workflow_dispatch`：手动构建。
 
-流程是 `meta → package → release` 三段：`meta` 只读一次 `Cargo.toml` 版本号，
-6 个 `package` 任务并行构建，`release` 仅在 tag 触发时汇总全部产物发版。
+流程是 `check → meta → package → release`：`check` 做格式/Clippy/测试门禁，
+`meta` 只读一次 `Cargo.toml` 版本号，6 个 `package` 任务并行构建，
+`release` 仅在 tag 触发时汇总全部产物发版。`package` 依赖 `check`，检查失败
+不会打包。
 
 矩阵：
 

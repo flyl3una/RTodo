@@ -22,6 +22,50 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  # 质量门禁：push 到 main/master 时只有 Package 会跑，所以把
+  # fmt / clippy / test 放这里，避免直接推主干时完全没有检查。
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config clang cmake ninja-build \
+            libfontconfig1-dev libfreetype6-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libxcb-render0-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev \
+            libegl1-mesa-dev libgl1-mesa-dev libvulkan-dev vulkan-tools \
+            libzstd-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: check
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Workspace tests
+        run: cargo test --workspace
+
+      # 合并到 tag 发布时仍会先跑检查；失败则不会打包。
+      - name: UI example build
+        run: cargo build -p rtodo-ui --example demo
+
   # 统一解析版本号，避免 6 个矩阵任务各自读一遍 Cargo.toml。
   meta:
     name: Resolve version
@@ -46,7 +90,7 @@ jobs:
 
   package:
     name: Package (${{ matrix.platform }}-${{ matrix.arch }})
-    needs: meta
+    needs: [meta, check]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
