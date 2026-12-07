@@ -1,13 +1,2 @@
-/target
-# crates/egui_component/target
-crates/**/target
-/**/node_modules
-/**/dist
-tmpclaude-*
-/**/tmpclaude-*
-.serena
-.spec-workflow
-logs
-.claude
-build/**/.pyc
-build/**/__pycache__
+/target/
+/dist/

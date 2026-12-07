@@ -1,178 +1,98 @@
-# RTodo - 跨平台待办事项应用
+# RTodo Native
 
-基于 Tauri + Vue 3 + Element Plus + TailwindCSS 构建的跨平台 Todo 清单应用。
+RTodo 的原生重构版：Rust + [GPUI](https://gpui.rs) + [gpui-kit](https://gpui-kit.com)，
+目标是用单进程原生桌面应用替代 Tauri + Vue 3 + Element Plus。
 
-## 技术栈
+> 迁移方案与决策记录见 [`docs/`](./docs/)。
 
-### 后端
-- **Rust** - 系统编程语言
-- **Tauri 2.0** - 跨平台桌面应用框架
-- **SQLite** - 嵌入式数据库
-- **Tokio** - 异步运行时
+## 状态
 
-### 前端
-- **Vue 3** - 渐进式 JavaScript 框架
-- **TypeScript** - 类型安全的 JavaScript
-- **Vite** - 前端构建工具
-- **Element Plus** - Vue 3 UI 组件库
-- **TailwindCSS** - CSS 框架
-- **Pinia** - Vue 状态管理
+当前完成 Phase 0–3 的 MVP：核心数据库/缺陷修复、平台层、GPUI 界面、旧库读取与 App 启动都已跑通。
+i18n、设置持久化、平台事件与基础统计已接入；Windows/Linux/macOS 的 x86_64 / arm64
+安装包与 GitHub Actions 流程见 [`packaging/README.md`](./packaging/README.md)，剩余已知项见
+[`docs/IMPLEMENTATION_STATUS.md`](./docs/IMPLEMENTATION_STATUS.md)。
 
-## 功能特性
-
-### 核心功能
-- ✅ 任务 CRUD（创建、读取、更新、删除）
-- ✅ 任务状态管理（未开始、进行中、已完成）
-- ✅ 任务组管理（支持嵌套分组）
-- ✅ 标签系统（多标签支持）
-- ✅ 优先级设置（普通、重要、紧急）
-- ✅ 重要标记
-- ✅ 分配人管理
-- ✅ 时间范围（开始时间、截止时间）
-- ✅ 执行步骤（子任务）
-- ✅ 文件附件
-- ✅ 搜索和筛选
-- ✅ 归纳统计（按天/周/月）
-
-### 待实现
-- ⏳ Todo CRUD 完整实现
-- ⏳ 任务组管理界面
-- ⏳ 标签管理界面
-- ⏳ 统计图表可视化
-- ⏳ 导入导出功能
-
-## 项目结构
+## 工作区
 
 ```
-rtodo/
-├── docs/                    # 设计文档和任务清单
-│   ├── README.md           # 文档索引
-│   ├── design.md           # 界面设计方案
-│   └── tasks.md            # 开发任务清单
-├── frontend/               # Vue 前端
-│   ├── src/
-│   │   ├── api/           # Tauri API 封装
-│   │   ├── assets/        # 静态资源
-│   │   ├── components/    # Vue 组件
-│   │   ├── router/        # 路由配置
-│   │   ├── stores/        # Pinia stores
-│   │   ├── types/         # TypeScript 类型
-│   │   ├── views/         # 页面组件
-│   │   ├── App.vue        # 根组件
-│   │   └── main.ts        # 入口
-│   ├── package.json
-│   └── vite.config.ts
-└── src-tauri/              # Rust 后端
-    ├── src/
-    │   ├── commands/      # Tauri 命令
-    │   ├── database/      # 数据库层
-    │   ├── models/        # 数据模型
-    │   ├── utils/         # 工具函数
-    │   └── main.rs        # 入口
-    ├── icons/             # 应用图标
-    ├── capabilities/      # Tauri 权限配置
-    ├── Cargo.toml
-    └── tauri.conf.json
+crates/
+├── rtodo-core/      # 数据库、模型、导入导出、配置、日志、业务服务（无 GUI）
+├── rtodo-platform/  # 托盘、全局快捷键、开机启动、窗口显隐
+├── rtodo-ui/        # GPUI 视图、主题、i18n
+└── rtodo-app/       # 组合根与 main
+assets/              # 图标、语言包、主题
+docs/                # 迁移方案、调研、ADR
 ```
 
-## 开发指南
+## 工具链
 
-### 环境要求
+需要 **Rust stable 1.100.1**（`rust-toolchain.toml` 使用 stable）。GPUI 的 `gpui-pre 0.3.15`
+使用了 `trim_prefix_suffix` 等较晚稳定的标准库 API：1.92 缺 `slice_as_array`，1.93–1.96 缺
+`trim_prefix_suffix`，都会编译失败。
 
-- **Rust**: >= 1.70
-- **Node.js**: >= 18
-- **pnpm**: >= 8
+- Windows：VS 2022 Build Tools（Desktop development with C++）、MSVC、CMake。
+- macOS：macOS 15+、Xcode Command Line Tools。
+- Linux：Ubuntu 24.04，需 Vulkan 驱动与 Wayland/X11 开发库。
 
-### 安装依赖
+## 常用命令
+
+```sh
+# 核心层测试
+cargo +stable test -p rtodo-core
+
+# 平台层编译
+cargo +stable check -p rtodo-platform
+
+# UI 编译 + 运行示例
+cargo +stable build -p rtodo-ui --example demo
+cargo +stable run -p rtodo-ui --example demo
+
+# 整个工作区
+cargo +stable fmt --all --check
+cargo +stable clippy --workspace --all-targets -- -D warnings
+cargo +stable test --workspace
+```
+
+## 打包
+
+Windows / Linux / macOS 的 x86_64 / arm64 安装包与 CI 流程见
+[`packaging/README.md`](./packaging/README.md)。
+
+本地入口：
+
+```powershell
+.\scripts\package-windows.ps1
+```
 
 ```bash
-# 安装前端依赖
-cd frontend
-pnpm install
-
-# Rust 依赖会在首次构建时自动安装
+bash scripts/package-linux.sh
+bash scripts/package-macos.sh
 ```
 
-### 开发模式
+GitHub Actions：
 
-```bash
-# 启动开发服务器（前端 + Tauri）
-cargo tauri dev
+- `.github/workflows/ci.yml`：三平台格式、Clippy、测试与构建；
+- `.github/workflows/package.yml`：六种平台/架构组合打包，tag `v*` 自动创建 Release。
+
+## 数据兼容
+
+原生版直接打开旧版数据库：
+
+- Windows/macOS：`%APPDATA%\rtodo\rtodo.db`
+- Linux：`~/.local/share/rtodo/rtodo.db`
+- 附件：同目录 `attachments/`
+- 配置：`%APPDATA%\com.rtodo.app\config.json`
+
+测试/便携模式可用环境变量覆盖目录（不会影响旧版数据）：
+
+```sh
+RTODO_CONFIG_DIR=/tmp/rtodo-test/config
+RTODO_LOCAL_DATA_DIR=/tmp/rtodo-test/data
 ```
 
-这将启动：
-1. Vite 开发服务器（http://localhost:1420）
-2. Tauri 开发窗口
-
-### 构建
-
-```bash
-# 构建生产版本
-cargo tauri build
-
-# 制作安装包
-python -m build/build 
-或者
-python build-cli -p windows/macos -a x86_64
-```
-
-### 运行测试
-
-```bash
-# Rust 单元测试
-cd src-tauri
-cargo test
-
-# Rust 代码检查
-cargo clippy
-
-# 前端测试（待配置）
-cd frontend
-pnpm test
-```
-
-## 数据库
-
-SQLite 数据库文件位置：
-- **Windows**: `%APPDATA%\rtodo\rtodo.db`
-- **macOS**: `~/Library/Application Support/rtodo/rtodo.db`
-- **Linux**: `~/.local/share/rtodo/rtodo.db`
-
-### 数据表结构
-
-- `task_groups` - 任务组（支持嵌套）
-- `tags` - 标签
-- `todos` - 任务
-- `todo_tags` - 任务-标签关联（多对多）
-- `todo_steps` - 执行步骤
-- `attachments` - 附件
-- `export_history` - 导出历史
-
-## 设计文档
-
-详细的设计文档请查看 [docs/](./docs/) 目录：
-
-- **[design.md](./docs/design.md)** - 完整的界面设计方案
-- **[tasks.md](./docs/tasks.md)** - 开发任务清单和里程碑
-
+不迁移主题/语言等 WebView `localStorage` 设置；只保证任务、分组、标签、步骤、附件与旧版
+CSV/ZIP 导出包继续可用。
 
 ## 许可证
 
-MIT License
-
-## 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-## 当前状态
-
-- [x] 项目结构搭建
-- [x] 数据库 schema 设计
-- [x] Rust 数据模型定义
-- [x] Tauri Commands 框架
-- [x] 前端基础框架
-- [x] Todo CRUD 实现
-- [x] 前端状态管理
-- [x] UI 组件开发
-- [x] 统计功能
-- [x] 导入导出
+MIT。第三方资源许可见 [`assets/README.md`](./assets/README.md)。

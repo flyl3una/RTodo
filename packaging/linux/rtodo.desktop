@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=RTodo
+GenericName=TODO Manager
+Comment=Native todo manager with groups, tags, steps and attachments
+Exec=rtodo
+Icon=rtodo
+Terminal=false
+Categories=Office;Utility;
+Keywords=todo;task;checklist;productivity;
+StartupNotify=true

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.rtodo.app</id>
+  <name>RTodo</name>
+  <summary>Native todo manager with groups, tags, steps and attachments</summary>
+  <summary xml:lang="zh-CN">原生待办事项管理器，支持分组、标签、步骤与附件</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <launchable type="desktop-id">rtodo.desktop</launchable>
+
+  <description>
+    <p>RTodo is a native desktop todo application built with Rust, GPUI and gpui-kit.</p>
+    <p xml:lang="zh-CN">RTodo 是使用 Rust、GPUI 与 gpui-kit 构建的原生桌面待办应用。</p>
+  </description>
+
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+  </categories>
+
+  <url type="homepage">https://github.com/rtodo</url>
+
+  <releases>
+    <release version="__VERSION__" date="2026-12-05"/>
+  </releases>
+
+  <content_rating type="oars-1.1"/>
+</component>

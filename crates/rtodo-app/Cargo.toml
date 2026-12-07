@@ -1,0 +1,29 @@
+[package]
+name = "rtodo-app"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rtodo"
+path = "src/main.rs"
+
+[build-dependencies]
+embed-resource = "3.0"
+
+[dependencies]
+rtodo-core = { path = "../rtodo-core" }
+rtodo-platform = { path = "../rtodo-platform" }
+rtodo-ui = { path = "../rtodo-ui" }
+gpui-kit.workspace = true
+rust-i18n.workspace = true
+chrono.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs.workspace = true
+image.workspace = true
+crossbeam-channel = "0.5"
