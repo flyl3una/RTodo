@@ -7,6 +7,10 @@
 #![deny(clippy::unwrap_used)]
 
 /// 清单嵌入失败提示。
+///
+/// 只在 Windows 分支使用；其他平台该分支不参与编译，因此这里按平台条件编译，
+/// 避免 CI 在 Linux 上因 `dead_code` 报错（本工作区开了 `-D warnings`）。
+#[cfg(windows)]
 const MSG_MANIFEST_FAILED: &str = "无法嵌入示例程序 Windows 应用清单";
 
 fn main() {
