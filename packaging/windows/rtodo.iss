@@ -56,9 +56,28 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 
+; Inno Setup 6 不自带简体中文语言包：ChineseSimplified.isl 属于
+; “Unofficial translations”，官方安装包不会放到 Languages 目录。
+; 之前写死 "compiler:Languages\ChineseSimplified.isl"，在没有该文件的
+; 机器（包括 GitHub Actions 的 runner）上 ISCC 会直接中止构建。
+;
+; 这里用预处理器按顺序探测：
+;   1. 编译器 Languages 目录里存在就用编译器的；
+;   2. 否则用仓库 packaging/windows/ChineseSimplified.isl（可选，自行放置）；
+;   3. 都没有则只产出英文界面，构建仍然成功。
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
+  #define ChineseMessagesFile "compiler:Languages\ChineseSimplified.isl"
+#elif FileExists(AddBackslash(SourcePath) + "ChineseSimplified.isl")
+  #define ChineseMessagesFile "ChineseSimplified.isl"
+#else
+  #define ChineseMessagesFile ""
+#endif
+
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#if ChineseMessagesFile != ""
+Name: "zhcn"; MessagesFile: "{#ChineseMessagesFile}"
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"

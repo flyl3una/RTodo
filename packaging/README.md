@@ -38,6 +38,24 @@
 rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
 ```
 
+#### 安装包语言
+
+Inno Setup 6 **不自带**简体中文语言包（`ChineseSimplified.isl` 属于
+"Unofficial translations"），官方安装包的 `Languages` 目录里没有这个文件。
+`rtodo.iss` 用预处理按顺序探测：
+
+1. 编译器 `Languages` 目录下的 `ChineseSimplified.isl`；
+2. `packaging/windows/ChineseSimplified.isl`（仓库内，可选）；
+3. 都没有时只产出英文界面安装包，**构建不会失败**。
+
+需要中文安装包时，把官方翻译放到 `packaging/windows/ChineseSimplified.isl`：
+
+```
+https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl
+```
+
+CI 会自动尝试下载到该位置，下载失败则退回英文界面，不影响出包。
+
 ### Linux
 
 要求：Rust stable、`dpkg-deb`，以及 GPUI 的构建依赖：
