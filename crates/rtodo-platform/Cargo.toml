@@ -11,7 +11,6 @@ anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 crossbeam-channel = "0.5"
-image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 auto-launch.workspace = true
@@ -19,6 +18,8 @@ auto-launch.workspace = true
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 tray-icon.workspace = true
 global-hotkey.workspace = true
+# 只在非 Linux 的托盘实现里解码托盘图标（见 src/tray.rs 的 imp 模块）。
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.58", features = [

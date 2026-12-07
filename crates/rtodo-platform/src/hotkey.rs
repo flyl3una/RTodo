@@ -1,4 +1,4 @@
-//! 全局快捷键服务。
+﻿//! 全局快捷键服务。
 //!
 //! 负责把 Tauri 风格的快捷键字符串（例如 `CmdOrCtrl+Shift+T`）转换为
 //! `global-hotkey` 的热键类型、注册到系统，并在按下时向 UI 发送事件。
@@ -8,13 +8,17 @@
 //! - macOS：必须在主线程创建，且应用事件循环已启动。
 //! - Linux：本 crate 未编译 `global-hotkey`，服务为空实现，不会发送事件。
 
-use crate::error::{PlatformError, PlatformResult};
+// `PlatformResult` 在 Linux 的 stub 模块里也要用，保持顶层导入；
+// `PlatformError` 只在非 Linux 的 `imp` 里使用，放到那个模块内导入，
+// 否则 Linux 构建会报 unused import。
+use crate::error::PlatformResult;
 use crate::PlatformEvent;
 use crossbeam_channel::Sender;
 
 #[cfg(not(target_os = "linux"))]
 mod imp {
     use super::*;
+    use crate::error::PlatformError;
     use crossbeam_channel::{select, unbounded, Receiver};
     use global_hotkey::hotkey::{Code, HotKey, Modifiers};
     use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
