@@ -90,7 +90,8 @@ bash scripts/package-macos.sh --version 0.2.0 --arch x86_64
 
 ### `ci.yml`
 
-在 `windows-latest`、`ubuntu-24.04`、`macos-15` 上执行：
+在 `windows-latest`、`ubuntu-24.04`、`macos-15` 上执行（`push` 到 `main`/`master`、
+`pull_request`、`workflow_dispatch` 触发）：
 
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
@@ -101,9 +102,12 @@ bash scripts/package-macos.sh --version 0.2.0 --arch x86_64
 
 触发条件：
 
-- push 到 `main`：构建全部平台产物，作为 Actions artifact 保存 14 天；
-- push tag `v*`：构建并创建 GitHub Release；
+- push 到 `main` / `master`：构建全部平台产物，作为 Actions artifact 保存 30 天；
+- push tag `v*`：构建并创建 GitHub Release（附带 `SHA256SUMS.txt`）；
 - `workflow_dispatch`：手动构建。
+
+流程是 `meta → package → release` 三段：`meta` 只读一次 `Cargo.toml` 版本号，
+6 个 `package` 任务并行构建，`release` 仅在 tag 触发时汇总全部产物发版。
 
 矩阵：
 
@@ -116,9 +120,11 @@ bash scripts/package-macos.sh --version 0.2.0 --arch x86_64
 | `macos-15-intel` | `x86_64-apple-darwin` | dmg + tar.gz |
 | `macos-15` | `aarch64-apple-darwin` | dmg + tar.gz |
 
-> `windows-11-arm` 与 `ubuntu-24.04-arm` 属于 GitHub Actions 的 arm64 托管 runner。
+> `windows-11-arm` 与 `ubuntu-24.04-arm` 属于 GitHub Actions 的 arm64 托管 runner，
+> 仅在**公开仓库**（或已开放 arm64 大规格 runner 的私有仓库）可用。
 > 如果仓库所在组织尚未开放对应 runner，可删除矩阵项，或改为在 x64 runner 上交叉编译。
-> Windows arm64 安装包需要 Inno Setup 6.3+。
+> Windows arm64 安装包需要 Inno Setup 6.3+；workflow 在未安装成功时会自动退化为
+> 只生成便携 ZIP，不会让整个矩阵失败。
 
 发布前请把 `Cargo.toml` 的 workspace 版本与 tag 保持一致，例如版本 `0.2.0` 对应 tag
 `v0.2.0`；`release` job 会校验二者。

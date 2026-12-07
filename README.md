@@ -1,9 +1,6 @@
 # RTodo Native
 
 RTodo 的原生重构版：Rust + [GPUI](https://gpui.rs) + [gpui-kit](https://gpui-kit.com)，
-目标是用单进程原生桌面应用替代 Tauri + Vue 3 + Element Plus。
-
-> 迁移方案与决策记录见 [`docs/`](./docs/)。
 
 ## 状态
 
