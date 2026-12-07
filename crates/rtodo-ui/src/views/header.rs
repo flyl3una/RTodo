@@ -69,10 +69,10 @@ impl Workspace {
                             .child(Label::new(SharedString::from(page_title))),
                     )
                     .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(Label::new(SharedString::from(format!("{done}/{total}")))),
+                        div().text_xs().child(
+                            Label::new(SharedString::from(format!("{done}/{total}")))
+                                .text_color(cx.theme().muted_foreground),
+                        ),
                     ),
             )
             .child(div().flex_1())
@@ -144,8 +144,7 @@ impl Workspace {
                 .child(
                     div()
                         .text_xs()
-                        .text_color(muted_fg)
-                        .child(Label::new(SharedString::from(label))),
+                        .child(Label::new(SharedString::from(label)).text_color(muted_fg)),
                 )
                 .child(control)
         };
@@ -189,14 +188,14 @@ impl Workspace {
             )
             .child(div().flex_1())
             .child(
-                div()
-                    .text_xs()
-                    .text_color(muted_fg)
-                    .child(Label::new(SharedString::from(format!(
+                div().text_xs().child(
+                    Label::new(SharedString::from(format!(
                         "{} {}",
                         t("stats.total"),
                         self.visible_todos().len()
-                    )))),
+                    )))
+                    .text_color(muted_fg),
+                ),
             );
 
         let today = now();
@@ -214,13 +213,13 @@ impl Workspace {
             .child(controls)
             .when(overdue > 0, |this| {
                 this.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme::color(theme::DANGER))
-                        .child(Label::new(SharedString::from(format!(
+                    div().text_xs().child(
+                        Label::new(SharedString::from(format!(
                             "{} {overdue}",
                             t("stats.overdue")
-                        )))),
+                        )))
+                        .text_color(theme::color(theme::DANGER)),
+                    ),
                 )
             })
             .into_any_element()

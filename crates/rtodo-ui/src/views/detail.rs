@@ -283,13 +283,13 @@ impl Render for DetailForm {
                                 cx.notify();
                             })),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_sm()
-                            .text_color(if done { muted } else { cx.theme().foreground })
-                            .child(Label::new(step.title.clone())),
-                    )
+                    .child(div().flex_1().text_sm().child(
+                        Label::new(step.title.clone()).text_color(if done {
+                            muted
+                        } else {
+                            cx.theme().foreground
+                        }),
+                    ))
                     .child(
                         div()
                             .id(("detail-step-delete", step_id as u64))
@@ -617,8 +617,7 @@ impl Render for DetailForm {
                 this.child(
                     div()
                         .text_xs()
-                        .text_color(theme::color(theme::DANGER))
-                        .child(Label::new(error)),
+                        .child(Label::new(error).text_color(theme::color(theme::DANGER))),
                 )
             })
             .child(h_line(cx))

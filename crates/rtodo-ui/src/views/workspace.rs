@@ -1172,7 +1172,9 @@ impl Workspace {
     ) {
         self.state.background_material = material;
         window.set_background_appearance(background_appearance_for(material));
-        self.rebuild_background_image(cx);
+        // 材质只改变窗口背景效果与表面透明度，不重新解码/模糊背景图。
+        // 之前这里会按材质 extra_blur 额外叠一次离屏模糊，切换材质时
+        // 触发一次大图重算并整窗重建，表现为明显卡顿。
         theme::apply_state(cx, &self.state, Some(window));
         cx.notify();
     }
@@ -1189,11 +1191,9 @@ impl Workspace {
             self.background_render_image = None;
             return;
         };
-        let blur = self
-            .state
-            .background_blur
-            .saturating_add(self.state.background_material.extra_blur())
-            .min(MAX_BACKGROUND_BLUR);
+        // 模糊只由用户拖动滑块决定。材质不再额外叠加模糊：那会让切换材质
+        // 重新解码并模糊整张大图，同时使缓存 key 随材质变化而失效。
+        let blur = self.state.background_blur.min(MAX_BACKGROUND_BLUR);
         let mut hasher = std::hash::DefaultHasher::new();
         path.hash(&mut hasher);
         blur.hash(&mut hasher);
@@ -1320,6 +1320,20 @@ fn attach_host_window(host: &Rc<dyn AppHost>, window: &Window) {
 fn attach_host_window(_host: &Rc<dyn AppHost>, _window: &Window) {}
 
 /// 背景材质对应的窗口背景效果。
+///
+/// Windows 上刻意不使用任何窗口级 backdrop（`Blurred` / `MicaBackdrop`）：
+///
+/// 1. `Blurred` 会走 `SetWindowCompositionAttribute` 的 acrylic
+///    （`ACCENT_ENABLE_ACRYLICBLURBEHIND`），这是已知的拖窗/重绘卡顿来源；
+///    Win11 上则改挂 DWM 系统 backdrop，整窗合成开销同样明显。
+/// 2. 两种 backdrop 都会填充窗口的非客户区边框（`WS_THICKFRAME` 那圈
+///    `border_offset`），在窗口左右（以及上下）画出两条浅灰色色带——
+///    这就是选中亚克力后左右出现灰块的原因。
+///
+/// 因此 Windows 统一用 `Transparent`：由界面自己的 alpha 表达材质
+/// （`root_alpha` / `sidebar_alpha` / `surface_alpha` / `tint`），
+/// 既没有合成开销，也没有 DWM 绘制的边框色带。
+/// macOS 的 `Blurred` 是系统 vibrancy，代价低且不会产生灰带。
 fn background_appearance_for(
     material: crate::state::BackgroundMaterial,
 ) -> gpui_kit::WindowBackgroundAppearance {
@@ -1328,7 +1342,14 @@ fn background_appearance_for(
     match material {
         BackgroundMaterial::Solid => WindowBackgroundAppearance::Transparent,
         BackgroundMaterial::Acrylic | BackgroundMaterial::LiquidGlass => {
-            WindowBackgroundAppearance::Blurred
+            #[cfg(target_os = "macos")]
+            {
+                WindowBackgroundAppearance::Blurred
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                WindowBackgroundAppearance::Transparent
+            }
         }
     }
 }
@@ -1346,13 +1367,27 @@ impl Render for Workspace {
         let app_alpha = (f32::from(self.state.app_opacity) / f32::from(MAX_OPACITY))
             .clamp(f32::from(MIN_APP_OPACITY) / f32::from(MAX_OPACITY), 1.0);
         let root_alpha = app_alpha * self.state.background_material.root_alpha();
+        // 自绘窗口：内容延伸到窗口边缘，需要自己画一圈边框，并让四个圆角
+        // 与 `window_radius` 一致。
+        //
+        // 注意不能把 `border_1()` 加在根容器上：GPUI 的边框画在元素边界，
+        // 会被随后绘制的子元素背景（侧边栏、内容区）整片盖住，于是顶边
+        // 只在没有子元素覆盖的地方露出来。这里改为内容之后叠加一层
+        // absolute 覆盖层，保证四条边始终完整可见。
+        let window_radii = gpui_kit::component::window_corner_radii(window, cx);
+        let border = cx.theme().window_border;
         let mut root = div()
             .relative()
             .flex()
-            .flex_row()
+            .flex_col()
             .size_full()
             .min_h_0()
             .w_full()
+            .rounded_tl(window_radii.top_left)
+            .rounded_tr(window_radii.top_right)
+            .rounded_bl(window_radii.bottom_left)
+            .rounded_br(window_radii.bottom_right)
+            .overflow_hidden()
             .bg(background.opacity(root_alpha))
             .text_color(cx.theme().foreground);
 
@@ -1388,20 +1423,40 @@ impl Render for Workspace {
             }
         }
 
-        root = root.child(self.render_sidebar(cx)).child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w(px(0.0))
-                .min_h_0()
-                .w_full()
-                .child(self.render_body(cx)),
-        );
+        // Windows/macOS 隐藏原生标题栏后由我们自绘；Linux 的标题栏由窗口
+        // 装饰协议（window_decorations）决定，`appears_transparent` 不生效，
+        // 再做一条就会出现双标题栏，因此直接交给平台。
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        {
+            root = root.child(crate::views::title_bar::render_title_bar(cx));
+        }
+
+        // 内容区：侧边栏 + 主体，独立于标题栏，抽屉与遮罩只覆盖内容区。
+        // 主体必须 flex_1 + min_w(0) 来占满“窗口宽度 − 侧边栏”，
+        // 不能再写 w_full()——那是 100% 父宽，会和侧边栏一起横向溢出，
+        // 在窗口右缘留下一块被裁切出来的浅色带。
+        let mut content = div()
+            .relative()
+            .flex()
+            .flex_row()
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .w_full()
+            .child(self.render_sidebar(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .min_h_0()
+                    .child(self.render_body(cx)),
+            );
 
         if let Some(form) = detail {
             let drawer = self.render_detail_drawer(&form, cx);
-            root = root
+            content = content
                 .child(
                     div()
                         .id("detail-backdrop")
@@ -1417,7 +1472,22 @@ impl Render for Workspace {
                 .child(drawer);
         }
 
-        root
+        root.child(content)
+            // 边框覆盖层：最后绘制，画在全部内容之上，四条边都不会被子元素盖住。
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .rounded_tl(window_radii.top_left)
+                    .rounded_tr(window_radii.top_right)
+                    .rounded_bl(window_radii.bottom_left)
+                    .rounded_br(window_radii.bottom_right)
+                    .border_1()
+                    .border_color(border),
+            )
     }
 }
 
@@ -1473,10 +1543,10 @@ impl Workspace {
                                             .child(Label::new(t("todo.todoDetail"))),
                                     )
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(Label::new(t("common.edit"))),
+                                        div().text_xs().child(
+                                            Label::new(t("common.edit"))
+                                                .text_color(cx.theme().muted_foreground),
+                                        ),
                                     ),
                             ),
                     )

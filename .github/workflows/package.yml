@@ -119,15 +119,46 @@ jobs:
       - name: Install Inno Setup
         if: runner.os == 'Windows'
         shell: pwsh
+        # 装不上不让矩阵失败：package-windows.ps1 会退化为只生成便携 ZIP。
         continue-on-error: true
+        env:
+          INNO_VERSION: "6.4.3"
         run: |
-          if (Get-Command choco -ErrorAction SilentlyContinue) {
-            choco install innosetup --no-progress -y
-          } elseif (Get-Command winget -ErrorAction SilentlyContinue) {
-            winget install --id JRSoftware.InnoSetup -e --silent `
-              --accept-package-agreements --accept-source-agreements
+          function Find-Iscc {
+            @(
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe"
+            ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          }
+
+          $iscc = Find-Iscc
+          if ($iscc) {
+            Write-Host "已安装 Inno Setup：$iscc"
           } else {
-            throw "未找到 choco 或 winget，无法安装 Inno Setup 6"
+            # 用官方安装包的静默参数，路径与版本都可预期，
+            # 不依赖 runner 上 choco / winget 的可用性和源配置。
+            $url = "https://files.jrsoftware.org/is/6/innosetup-$env:INNO_VERSION.exe"
+            $installer = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+            Write-Host "下载 $url"
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
+              # /VERYSILENT /SUPPRESSMSGBOXES /NORESTART，默认装到 Program Files
+              $proc = Start-Process -FilePath $installer `
+                -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-" `
+                -Wait -PassThru
+              Write-Host "安装器退出码：$($proc.ExitCode)"
+            } catch {
+              Write-Warning "下载或安装 Inno Setup 失败：$_"
+            }
+            $iscc = Find-Iscc
+          }
+
+          if ($iscc) {
+            Write-Host "Inno Setup 可用：$iscc"
+          } else {
+            Write-Warning "Inno Setup 不可用，将只生成便携 ZIP"
+            "Inno Setup 不可用：${{ matrix.platform }}-${{ matrix.arch }} 只生成便携 ZIP" >> $env:GITHUB_STEP_SUMMARY
           }
 
       - name: Package (Windows)

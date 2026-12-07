@@ -34,8 +34,8 @@ pub const INFO: u32 = 0x909399;
 /// 扩展紫色。
 pub const PURPLE: u32 = 0x8E44AD;
 
-/// 元信息文字色：比次要文字更浅，用于卡片底部标签。
-pub const META_TEXT: u32 = 0xA8ABB2;
+/// 元信息文字色：明显浅于正文，用于卡片底部的到期时间、任务组、标签。
+pub const META_TEXT: u32 = 0x8E9198;
 
 /// 元信息危险色：浅红，用于逾期限时与紧急标记。
 pub const DANGER_SOFT: u32 = 0xE79A9A;
@@ -328,8 +328,21 @@ pub fn apply_state(cx: &mut App, state: &UiState, mut window: Option<&mut Window
         theme.colors.progress_bar = primary;
         theme.colors.caret = primary;
 
+        // 自定义标题栏与窗口边框：跟随界面主题，而不是 gpui-kit 的默认灰。
+        // 标题栏与侧边栏同色同透明度，使顶部条与左侧栏连成一体。
+        let sidebar_alpha = state.background_material.sidebar_alpha() * alpha;
+        let title_bar = state
+            .surface_color
+            .map(color)
+            .unwrap_or_else(|| color(palette.sidebar));
+        theme.colors.title_bar = title_bar.opacity(sidebar_alpha);
+        theme.colors.title_bar_border = color(palette.border);
+        theme.colors.window_border = color(palette.border);
+
         theme.radius = px(radius);
         theme.radius_lg = px(radius + RADIUS_LARGE_EXTRA);
+        // 窗口圆角跟随用户设置的圆角，用于自绘窗口边框。
+        theme.window_radius = px(radius);
         theme.font_size = px(effective_font_size);
         if !font_family.is_empty() {
             theme.font_family = font_family.into();

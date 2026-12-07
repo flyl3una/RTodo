@@ -236,15 +236,6 @@ impl BackgroundMaterial {
         }
     }
 
-    /// 额外的背景模糊量（px）。
-    pub fn extra_blur(self) -> u8 {
-        match self {
-            Self::Solid => material_effect::SOLID_EXTRA_BLUR,
-            Self::Acrylic => material_effect::ACRYLIC_EXTRA_BLUR,
-            Self::LiquidGlass => material_effect::LIQUID_GLASS_EXTRA_BLUR,
-        }
-    }
-
     /// 侧边栏透明度。
     pub fn sidebar_alpha(self) -> f32 {
         match self {

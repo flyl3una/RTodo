@@ -319,8 +319,7 @@ impl Render for CreateForm {
                 this.child(
                     div()
                         .text_xs()
-                        .text_color(theme::color(theme::DANGER))
-                        .child(Label::new(error)),
+                        .child(Label::new(error).text_color(theme::color(theme::DANGER))),
                 )
             })
             .child(h_line(cx))

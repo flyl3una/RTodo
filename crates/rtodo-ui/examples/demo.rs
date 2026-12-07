@@ -54,7 +54,7 @@ fn main() {
                     size: size(px(DEMO_WINDOW_WIDTH), px(DEMO_WINDOW_HEIGHT)),
                 })),
                 window_min_size: Some(size(px(DEMO_MIN_WIDTH), px(DEMO_MIN_HEIGHT))),
-                ..Default::default()
+                ..gpui_kit::component::TitleBar::window_options()
             };
             let page = start_page();
 

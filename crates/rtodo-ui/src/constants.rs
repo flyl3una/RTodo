@@ -172,13 +172,6 @@ pub const LOG_ROLLING_PRESETS: [(&str, &str); 4] = [
 
 /// 背景材质的数值参数。
 pub mod material_effect {
-    /// 实心：额外模糊。
-    pub const SOLID_EXTRA_BLUR: u8 = 0;
-    /// 亚克力：额外模糊。
-    pub const ACRYLIC_EXTRA_BLUR: u8 = 16;
-    /// 液态玻璃：额外模糊。
-    pub const LIQUID_GLASS_EXTRA_BLUR: u8 = 28;
-
     /// 实心：侧边栏透明度。
     pub const SOLID_SIDEBAR_ALPHA: f32 = 1.0;
     /// 亚克力：侧边栏透明度。

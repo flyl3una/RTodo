@@ -223,13 +223,13 @@ impl Render for CollectionForm {
                                         Icon::new(gpui_kit::assets::IconName::Image).size(px(14.0)),
                                     )
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(Label::new(SharedString::from(format!(
+                                        div().text_xs().child(
+                                            Label::new(SharedString::from(format!(
                                                 "{}{}",
                                                 CURRENT_ICON_PREFIX, self.icon
-                                            )))),
+                                            )))
+                                            .text_color(cx.theme().muted_foreground),
+                                        ),
                                     )
                                     .child(
                                         app_button(cx, "icon-random")
@@ -296,8 +296,7 @@ impl Render for CollectionForm {
                             .w(px(52.0))
                             .flex_shrink_0()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(Label::new(*label)),
+                            .child(Label::new(*label).text_color(cx.theme().muted_foreground)),
                     )
                     .child(swatches),
             );
@@ -354,13 +353,9 @@ impl Render for CollectionForm {
                         h_flex()
                             .gap_2()
                             .items_center()
-                            .child(
-                                div()
-                                    .w(px(72.0))
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(Label::new(LABEL_CUSTOM)),
-                            )
+                            .child(div().w(px(72.0)).text_xs().child(
+                                Label::new(LABEL_CUSTOM).text_color(cx.theme().muted_foreground),
+                            ))
                             .child(ColorSelect::new(&self.color_picker).w(px(220.0))),
                     )
                     .child(color_rows),
@@ -369,8 +364,7 @@ impl Render for CollectionForm {
                 this.child(
                     div()
                         .text_xs()
-                        .text_color(theme::color(theme::DANGER))
-                        .child(Label::new(error)),
+                        .child(Label::new(error).text_color(theme::color(theme::DANGER))),
                 )
             })
             .child(h_line(cx))

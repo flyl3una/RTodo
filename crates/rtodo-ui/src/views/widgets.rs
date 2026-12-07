@@ -51,18 +51,18 @@ pub fn chip_button(
 
 /// 小号说明文字。
 pub fn caption(text: impl Into<SharedString>) -> Div {
-    div()
-        .text_xs()
-        .text_color(theme::color(theme::TEXT_SECONDARY))
-        .child(Label::new(text))
+    div().text_xs().child(
+        // 颜色必须设在 Label 上：Label::render 内部会写死
+        // `.text_color(cx.theme().foreground)`，放在外层 div 会被它覆盖。
+        Label::new(text).text_color(theme::color(theme::TEXT_SECONDARY)),
+    )
 }
 
 /// 元信息小字：比 `caption` 更浅，用于卡片底部的时间、分组、标签等。
 pub fn meta_caption(cx: &App, text: impl Into<SharedString>) -> Div {
-    div()
-        .text_xs()
-        .text_color(theme::color(theme::meta_text_color(theme::is_dark(cx))))
-        .child(Label::new(text))
+    div().text_xs().child(
+        Label::new(text).text_color(theme::color(theme::meta_text_color(theme::is_dark(cx)))),
+    )
 }
 
 /// 表单字段标题。
@@ -75,8 +75,7 @@ pub fn section_label(text: impl Into<SharedString>) -> Div {
     div()
         .text_xs()
         .font_bold()
-        .text_color(theme::color(theme::TEXT_SECONDARY))
-        .child(Label::new(text))
+        .child(Label::new(text).text_color(theme::color(theme::TEXT_SECONDARY)))
 }
 
 /// 一条水平分隔线。
@@ -101,9 +100,8 @@ pub fn chip(text: impl Into<SharedString>, foreground: u32, background: u32) -> 
         .py(px(2.0))
         .rounded_full()
         .bg(theme::color(background))
-        .text_color(theme::color(foreground))
         .text_xs()
-        .child(Label::new(text))
+        .child(Label::new(text).text_color(theme::color(foreground)))
 }
 
 /// 空状态占位（基于 gpui-kit `Empty`）。
@@ -145,8 +143,7 @@ pub fn stat_card(
             div()
                 .text_2xl()
                 .font_bold()
-                .text_color(theme::color(accent))
-                .child(Label::new(value)),
+                .child(Label::new(value).text_color(theme::color(accent))),
         )
         .child(caption(label))
 }

@@ -94,22 +94,99 @@ try {
     Remove-Item $stage -Recurse -Force
 
     if (-not $SkipInstaller) {
+        # 在常见安装位置、注册表、PATH 中查找 Inno Setup 6 的 ISCC.exe。
+        #
+        # 注意：Inno Setup 的 exe 不带版本资源，ISCC.exe 的
+        # ProductMajorPart / FileVersion 全是 0.0.0.0，所以不能用
+        # `VersionInfo.ProductMajorPart >= 6` 判断版本——真实安装的
+        # Inno Setup 6 也会被判成 0，从而永远找不到编译器。
+        # 版本号改从卸载注册表的 DisplayVersion 读取。
+        function Get-InnoSetupVersionFromRegistry {
+            param([string]$IsccPath)
+            $dir = Split-Path -Parent $IsccPath
+            foreach ($root in @(
+                    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+                    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+                    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+                )) {
+                foreach ($key in Get-ChildItem $root -ErrorAction SilentlyContinue) {
+                    if ($key.PSChildName -notlike "*Inno Setup*") { continue }
+                    $props = Get-ItemProperty $key.PSPath -ErrorAction SilentlyContinue
+                    if (-not $props) { continue }
+                    # 位置匹配或目录名匹配即认为同一次安装。
+                    $location = $props.InstallLocation
+                    if ($location) {
+                        $normalized = $location.TrimEnd('\')
+                        if ($normalized -and ($dir -like "$normalized*")) {
+                            return $props.DisplayVersion
+                        }
+                    }
+                }
+            }
+            return $null
+        }
+
+        # 兜底：用 ISCC 自身报告支持的命令行构造来间接确认它是 6+。
+        # 6.x 支持 /D 预处理器定义（iss 脚本也依赖），5.x 同样支持，
+        # 因此这里以目录名 / 版本字符串为准，最后再看 ProductVersion。
+        function Test-InnoSetupSix {
+            param([string]$IsccPath)
+            $version = Get-InnoSetupVersionFromRegistry -IsccPath $IsccPath
+            if (-not $version) {
+                $version = (Get-Item $IsccPath).VersionInfo.ProductVersion
+            }
+            if ($version -and $version -match '^\s*(\d+)\.') {
+                $major = [int]$Matches[1]
+                # 0.x 表示 exe 里根本没有版本资源（Inno Setup 的通病），
+                # 不能据此判定版本，继续走目录名兜底。
+                if ($major -gt 0) {
+                    return $major -ge 6
+                }
+            }
+            # 版本信息缺失：以目录名判断，这是 Inno Setup 唯一稳定的线索。
+            return (Split-Path -Parent $IsccPath) -match 'Inno Setup 6'
+        }
+
         function Get-InnoCompiler {
-            $candidates = @(
-                "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
-                "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-            )
+            $candidates = [System.Collections.Generic.List[string]]::new()
+
+            foreach ($root in @(
+                    $env:ProgramFiles,
+                    ${env:ProgramFiles(x86)},
+                    $env:LOCALAPPDATA,
+                    $env:ProgramData
+                )) {
+                if (-not $root) { continue }
+                $candidates.Add((Join-Path $root "Inno Setup 6\ISCC.exe"))
+                $candidates.Add((Join-Path $root "Programs\Inno Setup 6\ISCC.exe"))
+            }
+
+            # 注册表里的安装位置最可靠，choco/winget 都写这里。
+            foreach ($root in @(
+                    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+                    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+                    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+                )) {
+                foreach ($key in Get-ChildItem $root -ErrorAction SilentlyContinue) {
+                    if ($key.PSChildName -notlike "*Inno Setup 6*") { continue }
+                    $location = (Get-ItemProperty $key.PSPath -ErrorAction SilentlyContinue).InstallLocation
+                    if ($location) {
+                        $candidates.Add((Join-Path $location "ISCC.exe"))
+                    }
+                }
+            }
+
             $pathIscc = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
             if ($pathIscc) {
-                $candidates += $pathIscc.Source
+                $candidates.Add($pathIscc.Source)
             }
 
             foreach ($candidate in $candidates) {
                 if (-not $candidate -or -not (Test-Path $candidate)) {
                     continue
                 }
-                $major = (Get-Item $candidate).VersionInfo.ProductMajorPart
-                if ($major -ge 6) {
+                if (Test-InnoSetupSix -IsccPath $candidate) {
+                    Write-Host "使用 Inno Setup：$candidate"
                     return $candidate
                 }
             }
@@ -118,20 +195,28 @@ try {
 
         $isccPath = Get-InnoCompiler
         if (-not $isccPath) {
-            throw "未找到 Inno Setup 6.3+ 的 ISCC.exe。请安装 Inno Setup 6，或使用 -SkipInstaller 只生成便携包。"
-        }
-
-        $setupName = "$portableName-setup"
-        $iss = Join-Path $Root "packaging\windows\rtodo.iss"
-        & $isccPath `
-            "/DAppVersion=$Version" `
-            "/DAppArch=$Arch" `
-            "/DSourceExe=$exe" `
-            "/DOutputDir=$dist" `
-            "/DOutputBaseFilename=$setupName" `
-            $iss
-        if ($LASTEXITCODE -ne 0) {
-            throw "Inno Setup 构建失败，退出码 $LASTEXITCODE"
+            # 找不到 Inno Setup 时不让整个构建失败：安装包只是可选的
+            # 交付形式，便携 ZIP 已经生成。CI 里矩阵会继续而不是全红。
+            Write-Warning "未找到 Inno Setup 6 的 ISCC.exe，跳过 setup.exe，仅保留便携 ZIP。"
+            Write-Warning "如需安装包，请安装 Inno Setup 6 后重新运行，或使用 -SkipInstaller 显式跳过。"
+            Write-Host ""
+            Write-Host "产物："
+            Get-ChildItem $dist -Filter "RTodo-*-windows-*" |
+                Sort-Object Name |
+                ForEach-Object { Write-Host "  $($_.FullName)" }
+        } else {
+            $setupName = "$portableName-setup"
+            $iss = Join-Path $Root "packaging\windows\rtodo.iss"
+            & $isccPath `
+                "/DAppVersion=$Version" `
+                "/DAppArch=$Arch" `
+                "/DSourceExe=$exe" `
+                "/DOutputDir=$dist" `
+                "/DOutputBaseFilename=$setupName" `
+                $iss
+            if ($LASTEXITCODE -ne 0) {
+                throw "Inno Setup 构建失败，退出码 $LASTEXITCODE"
+            }
         }
     }
 

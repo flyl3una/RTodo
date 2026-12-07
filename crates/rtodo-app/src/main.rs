@@ -65,6 +65,8 @@ fn main() {
             let icon = image::load_from_memory(include_bytes!("../assets/icon.png"))
                 .ok()
                 .map(|image| std::sync::Arc::new(image.to_rgba8()));
+            // 以 TitleBar::window_options() 为基底：隐藏原生标题栏
+            // （appears_transparent）并把拖拽交给应用自绘的标题栏。
             let options = WindowOptions {
                 icon,
                 window_background: gpui_kit::WindowBackgroundAppearance::Transparent,
@@ -79,7 +81,7 @@ fn main() {
                     gpui_kit::px(WINDOW_MIN_WIDTH),
                     gpui_kit::px(WINDOW_MIN_HEIGHT),
                 )),
-                ..Default::default()
+                ..gpui_kit::component::TitleBar::window_options()
             };
             let result = gpui_kit::open_window(options, cx, move |window, cx| {
                 window.set_window_title(APP_NAME);

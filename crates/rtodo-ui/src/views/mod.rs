@@ -9,6 +9,8 @@ pub mod header;
 pub mod settings;
 pub mod sidebar;
 pub mod stats;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+pub mod title_bar;
 pub mod todo_list;
 pub mod widgets;
 pub mod workspace;

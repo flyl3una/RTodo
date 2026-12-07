@@ -102,7 +102,11 @@ impl Workspace {
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.todo_clicked(id, window, cx)
                             }))
-                            .child(Label::new(todo.title.clone()).truncate()),
+                            .child(
+                                Label::new(todo.title.clone())
+                                    .truncate()
+                                    .text_color(title_color),
+                            ),
                     )
                     .when(steps_total > 0, |this| {
                         this.child(
@@ -143,13 +147,11 @@ impl Workspace {
 
         if !todo.notes.is_empty() {
             content = content.child(
-                div()
-                    .w_full()
-                    .min_w(px(0.0))
-                    .text_xs()
-                    .text_color(theme::color(theme::TEXT_SECONDARY))
-                    .truncate()
-                    .child(Label::new(todo.notes.clone()).truncate()),
+                div().w_full().min_w(px(0.0)).text_xs().truncate().child(
+                    Label::new(todo.notes.clone())
+                        .truncate()
+                        .text_color(theme::color(theme::TEXT_SECONDARY)),
+                ),
             );
         }
 
@@ -261,11 +263,10 @@ impl Workspace {
             .items_center()
             .flex_wrap()
             .child(
-                div()
-                    .flex_shrink_0()
-                    .text_xs()
-                    .text_color(theme::color(due_color))
-                    .child(Label::new(SharedString::from(due_text.to_string()))),
+                div().flex_shrink_0().text_xs().child(
+                    Label::new(SharedString::from(due_text.to_string()))
+                        .text_color(theme::color(due_color)),
+                ),
             );
 
         if let Some(group) = group {
@@ -345,13 +346,13 @@ impl Workspace {
                                 this.toggle_step(todo_id, step_id, cx);
                             })),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_xs()
-                            .text_color(if done { muted } else { cx.theme().foreground })
-                            .child(Label::new(step.title.clone())),
-                    )
+                    .child(div().flex_1().text_xs().child(
+                        Label::new(step.title.clone()).text_color(if done {
+                            muted
+                        } else {
+                            cx.theme().foreground
+                        }),
+                    ))
                     .child(
                         div()
                             .id(("step-delete", step_id as u64))
@@ -414,9 +415,12 @@ impl Workspace {
                 .truncate()
                 .text_sm()
                 .font_bold()
-                .text_color(if done { muted } else { cx.theme().foreground })
                 .when(done, |this| this.line_through())
-                .child(Label::new(todo.title.clone()).truncate()),
+                .child(
+                    Label::new(todo.title.clone())
+                        .truncate()
+                        .text_color(if done { muted } else { cx.theme().foreground }),
+                ),
         );
 
         if !todo.notes.is_empty() {
@@ -426,11 +430,13 @@ impl Workspace {
                     .min_w(px(0.0))
                     .text_xs()
                     .line_height(relative(1.4))
-                    .text_color(theme::color(theme::TEXT_SECONDARY))
                     .overflow_hidden()
                     .text_ellipsis()
                     .line_clamp(DESCRIPTION_MAX_LINES)
-                    .child(Label::new(todo.notes.clone())),
+                    .child(
+                        Label::new(todo.notes.clone())
+                            .text_color(theme::color(theme::TEXT_SECONDARY)),
+                    ),
             );
         }
 
@@ -533,8 +539,7 @@ fn meta_badge(dark: bool, foreground: u32, text: impl Into<SharedString>) -> Any
         .rounded_full()
         .bg(theme::color(theme::meta_chip_bg(dark)))
         .text_xs()
-        .text_color(theme::color(foreground))
-        .child(Label::new(text))
+        .child(Label::new(text).text_color(theme::color(foreground)))
         .into_any_element()
 }
 
