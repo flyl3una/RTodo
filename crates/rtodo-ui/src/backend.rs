@@ -568,7 +568,7 @@ impl TodoBackend for MockBackend {
             notes: draft.notes,
             status: TodoStatus::Todo,
             priority: draft.priority,
-            starred: false,
+            starred: draft.starred,
             group_id: draft.group_id,
             tag_ids: draft.tag_ids,
             due_at: draft.due_at,

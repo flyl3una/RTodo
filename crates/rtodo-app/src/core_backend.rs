@@ -222,6 +222,7 @@ impl TodoBackend for CoreBackend {
     }
 
     fn create_todo(&mut self, draft: TodoDraft) -> Option<Todo> {
+        let starred = draft.starred;
         let request = CreateTodoRequest {
             title: draft.title,
             description: non_empty(draft.notes),
@@ -232,7 +233,24 @@ impl TodoBackend for CoreBackend {
             tag_ids: Some(draft.tag_ids),
         };
         match services::todo::create(&self.db, &request) {
-            Ok(todo) => Some(Self::map_todo(todo)),
+            // 核心层的新建请求没有星标字段，为空时需要补一次更新；
+            // 只有从“重要”页（或星标筛选）新建时才会走到这里。
+            Ok(todo) => {
+                let todo = if starred {
+                    let mut update = TodoUpdate::new(todo.id);
+                    update.starred = Patch::Set(true);
+                    match services::todo::update(&self.db, &update) {
+                        Ok(updated) => updated,
+                        Err(error) => {
+                            tracing::warn!(%error, todo_id = todo.id, "创建后设置星标失败");
+                            todo
+                        }
+                    }
+                } else {
+                    todo
+                };
+                Some(Self::map_todo(todo))
+            }
             Err(error) => {
                 tracing::warn!(%error, "创建任务失败");
                 None

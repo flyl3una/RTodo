@@ -556,8 +556,78 @@ pub struct TodoDraft {
     pub tag_ids: Vec<i64>,
     /// 优先级。
     pub priority: Priority,
+    /// 是否星标（“重要”页按星标过滤，从该页新建时需要预置）。
+    pub starred: bool,
     /// 截止时间。
     pub due_at: Option<NaiveDateTime>,
+}
+
+/// 新建任务的预填值。
+///
+/// 由当前页面与筛选条件推导：在某个任务组/标签页里点“新建”时，
+/// 表单应直接带上该任务组/标签，而不是让用户再选一次。
+/// 这里只做纯数据推导，不依赖 GPUI，方便单元测试。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CreateDefaults {
+    /// 预选任务组。
+    pub group_id: Option<i64>,
+    /// 预选标签。
+    pub tag_ids: Vec<i64>,
+    /// 预选优先级。
+    pub priority: Option<Priority>,
+    /// 预置星标。
+    pub starred: bool,
+}
+
+impl CreateDefaults {
+    /// 根据当前界面状态推导预填值。
+    ///
+    /// 优先级：页面 > 筛选栏。页面语义更具体（例如“紧急”页必然都是紧急），
+    /// 因此先用页面推断，页面没有语义时才看筛选栏。
+    pub fn from_state(state: &UiState) -> Self {
+        let mut defaults = Self::default();
+
+        match state.page {
+            Page::Group(id) => defaults.group_id = Some(id),
+            Page::Tag(id) => defaults.tag_ids = vec![id],
+            // “紧急”页按优先级过滤，“重要”页按星标过滤（见 `matches_page`），
+            // 两者语义不同，分别预置。
+            Page::Urgent => defaults.priority = Some(Priority::Urgent),
+            Page::Important => {
+                defaults.starred = true;
+                defaults.priority = Some(Priority::Important);
+            }
+            _ => {}
+        }
+
+        if defaults.group_id.is_none() {
+            defaults.group_id = state.filter.group_id;
+        }
+        if defaults.tag_ids.is_empty() {
+            // 新建表单的标签是单选，多个筛选标签时取第一个。
+            defaults.tag_ids = state.filter.tag_ids.iter().copied().take(1).collect();
+        }
+        if defaults.priority.is_none() {
+            defaults.priority = state.filter.priority;
+        }
+        if state.filter.starred_only {
+            defaults.starred = true;
+        }
+
+        defaults
+    }
+
+    /// 过滤掉已不存在的任务组/标签，避免预填到已删除的项。
+    pub fn sanitize(mut self, groups: &[Group], tags: &[Tag]) -> Self {
+        if let Some(id) = self.group_id {
+            if !groups.iter().any(|group| group.id == id) {
+                self.group_id = None;
+            }
+        }
+        self.tag_ids
+            .retain(|id| tags.iter().any(|tag| tag.id == *id));
+        self
+    }
 }
 
 /// 筛选条件。
@@ -1009,4 +1079,102 @@ pub fn build_report(
         text.push_str(&format!("- {name}：{count}\n"));
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 构造一个只改页面的界面状态。
+    fn state_on(page: Page) -> UiState {
+        UiState {
+            page,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn group_page_prefills_group() {
+        let defaults = CreateDefaults::from_state(&state_on(Page::Group(7)));
+        assert_eq!(defaults.group_id, Some(7));
+        assert!(defaults.tag_ids.is_empty());
+        assert_eq!(defaults.priority, None);
+        assert!(!defaults.starred);
+    }
+
+    #[test]
+    fn tag_page_prefills_tag() {
+        let defaults = CreateDefaults::from_state(&state_on(Page::Tag(3)));
+        assert_eq!(defaults.tag_ids, vec![3]);
+        assert_eq!(defaults.group_id, None);
+    }
+
+    #[test]
+    fn urgent_page_prefills_urgent_priority() {
+        let defaults = CreateDefaults::from_state(&state_on(Page::Urgent));
+        assert_eq!(defaults.priority, Some(Priority::Urgent));
+        assert!(!defaults.starred);
+    }
+
+    #[test]
+    fn important_page_prefills_starred_and_priority() {
+        // “重要”页按星标过滤，所以必须预置 starred，否则新建的任务
+        // 不会出现在当前页面上。
+        let defaults = CreateDefaults::from_state(&state_on(Page::Important));
+        assert!(defaults.starred);
+        assert_eq!(defaults.priority, Some(Priority::Important));
+    }
+
+    #[test]
+    fn filter_prefills_when_page_has_no_semantics() {
+        let mut state = state_on(Page::AllTodos);
+        state.filter.group_id = Some(5);
+        state.filter.tag_ids = vec![9, 11];
+        state.filter.priority = Some(Priority::Urgent);
+
+        let defaults = CreateDefaults::from_state(&state);
+        assert_eq!(defaults.group_id, Some(5));
+        // 新建表单标签单选，只取第一个。
+        assert_eq!(defaults.tag_ids, vec![9]);
+        assert_eq!(defaults.priority, Some(Priority::Urgent));
+    }
+
+    #[test]
+    fn page_takes_precedence_over_filter() {
+        let mut state = state_on(Page::Group(2));
+        state.filter.group_id = Some(5);
+
+        let defaults = CreateDefaults::from_state(&state);
+        assert_eq!(defaults.group_id, Some(2));
+    }
+
+    #[test]
+    fn starred_filter_prefills_starred() {
+        let mut state = state_on(Page::AllTodos);
+        state.filter.starred_only = true;
+
+        assert!(CreateDefaults::from_state(&state).starred);
+    }
+
+    #[test]
+    fn sanitize_drops_missing_group_and_tags() {
+        let groups = vec![Group {
+            id: 1,
+            name: "G".to_string(),
+            icon: String::new(),
+            color: 0,
+        }];
+        let tags: Vec<Tag> = Vec::new();
+
+        let defaults = CreateDefaults {
+            group_id: Some(99),
+            tag_ids: vec![42],
+            priority: None,
+            starred: false,
+        }
+        .sanitize(&groups, &tags);
+
+        assert_eq!(defaults.group_id, None);
+        assert!(defaults.tag_ids.is_empty());
+    }
 }

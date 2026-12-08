@@ -609,7 +609,9 @@ impl Workspace {
         let workspace = cx.entity().downgrade();
         let groups = self.store.groups().to_vec();
         let tags = self.store.tags().to_vec();
-        let form = cx.new(|cx| CreateForm::new(workspace, groups, tags, window, cx));
+        // 根据当前页面/筛选条件预填任务组、标签与优先级。
+        let defaults = crate::state::CreateDefaults::from_state(&self.state);
+        let form = cx.new(|cx| CreateForm::new(workspace, groups, tags, defaults, window, cx));
         self.create = Some(form.clone());
 
         let form_for_dialog = form.clone();

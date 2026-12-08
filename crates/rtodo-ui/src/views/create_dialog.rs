@@ -5,7 +5,7 @@
 
 use crate::constants::{CREATE_NOTES_DEFAULT_HEIGHT, NOTES_MAX_HEIGHT, NOTES_MIN_HEIGHT};
 use crate::i18n::t;
-use crate::state::{due_preset, to_civil, Group, Priority, Tag, TodoDraft};
+use crate::state::{due_preset, to_civil, CreateDefaults, Group, Priority, Tag, TodoDraft};
 use crate::theme;
 use crate::views::widgets::{app_button, field_label, h_line};
 use crate::views::Workspace;
@@ -39,6 +39,8 @@ pub struct CreateForm {
     group_select: Entity<SelectState<SearchableVec<String>>>,
     tag_ids: Vec<i64>,
     priority: Priority,
+    /// 是否预置星标（从“重要”页新建时为 true）。
+    starred: bool,
     error: Option<SharedString>,
 }
 
@@ -54,13 +56,18 @@ impl Render for ResizeNotes {
 
 impl CreateForm {
     /// 创建表单并预填输入框。
+    ///
+    /// `defaults` 来自当前页面与筛选条件，用于预选任务组/标签/优先级，
+    /// 避免用户在某个任务组或标签页里点“新建”后还要再选一遍。
     pub fn new(
         workspace: WeakEntity<Workspace>,
         groups: Vec<Group>,
         tags: Vec<Tag>,
+        defaults: CreateDefaults,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let defaults = defaults.sanitize(&groups, &tags);
         let title =
             cx.new(|cx| InputState::new(window, cx).placeholder(t("todo.titlePlaceholder")));
         let notes = cx
@@ -71,7 +78,7 @@ impl CreateForm {
                 .date_format("%Y-%m-%d %H:%M")
         });
         let group_items = crate::views::group_select::items(&groups);
-        let group_index = crate::views::group_select::selected_index(&groups, None);
+        let group_index = crate::views::group_select::selected_index(&groups, defaults.group_id);
         let group_select = cx.new(|cx| {
             SelectState::new(
                 SearchableVec::new(group_items),
@@ -90,8 +97,9 @@ impl CreateForm {
             groups,
             tags,
             group_select,
-            tag_ids: Vec::new(),
-            priority: Priority::Normal,
+            tag_ids: defaults.tag_ids,
+            priority: defaults.priority.unwrap_or(Priority::Normal),
+            starred: defaults.starred,
             error: None,
         }
     }
@@ -111,6 +119,7 @@ impl CreateForm {
             ),
             tag_ids: self.tag_ids.clone(),
             priority: self.priority,
+            starred: self.starred,
             due_at,
         }
     }
