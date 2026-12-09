@@ -614,15 +614,19 @@ impl Render for DetailForm {
             .pb_3()
             .child(scroll)
             .when_some(self.error.clone(), |this, error| {
+                // 与上方滚动区左右内边距保持一致，避免文字贴边。
                 this.child(
                     div()
+                        .px_4()
                         .text_xs()
                         .child(Label::new(error).text_color(theme::color(theme::DANGER))),
                 )
             })
             .child(h_line(cx))
             .child(
+                // 底部操作区跟随滚动区的左右内边距，否则删除/保存按钮会贴着抽屉边缘。
                 h_flex()
+                    .px_4()
                     .justify_between()
                     .gap_2()
                     .child(
