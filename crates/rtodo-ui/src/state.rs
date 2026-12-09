@@ -726,6 +726,8 @@ pub struct UiState {
     pub view_mode: ViewMode,
     /// 界面密度。
     pub density: Density,
+    /// 侧边栏自定义宽度（px）；为空时按当前密度取默认值。
+    pub sidebar_width: Option<u16>,
     /// 主题偏好。
     pub theme: ThemePreference,
     /// 界面字体族；`SystemUIFont` 表示跟随系统。
@@ -795,6 +797,7 @@ impl Default for UiState {
             font_size: DEFAULT_FONT_SIZE,
             corner_radius: DEFAULT_CORNER_RADIUS,
             sidebar_collapsed: false,
+            sidebar_width: None,
             search: String::new(),
             filter: FilterState::default(),
             settings_tab: SettingsTab::Appearance,

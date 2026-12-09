@@ -43,7 +43,7 @@ fn start_page() -> Page {
 
 fn main() {
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(rtodo_ui::assets::RtodoAssets)
         .run(|cx| {
             gpui_kit::init(cx);
 

@@ -5,6 +5,7 @@
 
 #![deny(clippy::unwrap_used)]
 
+pub mod assets;
 pub mod backend;
 pub mod constants;
 pub mod db;

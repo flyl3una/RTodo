@@ -107,6 +107,10 @@ pub const SIDEBAR_WIDTH_COMFORTABLE: f32 = 248.0;
 pub const SIDEBAR_WIDTH_COMPACT: f32 = 232.0;
 /// 侧边栏：折叠宽度。
 pub const SIDEBAR_WIDTH_COLLAPSED: f32 = 64.0;
+/// 侧边栏：拖动调整的最小宽度。
+pub const SIDEBAR_MIN_WIDTH: f32 = 180.0;
+/// 侧边栏：拖动调整的最大宽度。
+pub const SIDEBAR_MAX_WIDTH: f32 = 480.0;
 /// 抽屉遮罩透明度。
 pub const DETAIL_BACKDROP_ALPHA: f32 = 0.10;
 /// 抽屉遮罩颜色。

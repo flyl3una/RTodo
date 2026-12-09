@@ -82,6 +82,10 @@ pub struct Workspace {
     pub(crate) filter_group_select: Entity<SelectState<SearchableVec<String>>>,
     /// 筛选：标签下拉。
     pub(crate) filter_tag_select: Entity<SelectState<SearchableVec<String>>>,
+    /// 设置页：字体下拉（可搜索，列出系统全部字体）。
+    pub(crate) font_select: Entity<SelectState<SearchableVec<String>>>,
+    /// 字体下拉的选项列表（用于把当前字体族映射回索引）。
+    font_items: Vec<String>,
     /// 当前选中的任务。
     pub(crate) selected_id: Option<i64>,
     /// 展开子步骤的任务集合。
@@ -92,6 +96,8 @@ pub struct Workspace {
     pub(crate) detail_width: f32,
     /// 拖动详情抽屉左边缘时的起点（鼠标 x、初始宽度）。
     pub(crate) detail_drag_origin: Option<(f32, f32)>,
+    /// 拖动侧边栏右边缘时的起点（鼠标 x、初始宽度）。
+    pub(crate) sidebar_drag_origin: Option<(f32, f32)>,
     /// 详情抽屉的焦点句柄，用于聚焦与焦点陷阱。
     detail_focus: FocusHandle,
     /// 新建任务的表单实体。
@@ -102,6 +108,7 @@ pub struct Workspace {
     pub(crate) pending_delete: Option<i64>,
     _search_subscription: Subscription,
     _font_size_subscription: Subscription,
+    _font_subscription: Subscription,
     _theme_color_subscription: Subscription,
     _filter_subscriptions: Vec<Subscription>,
     _background_subscriptions: Vec<Subscription>,
@@ -312,6 +319,31 @@ impl Workspace {
                 cx,
             )
         });
+        // 设置页字体下拉：列出系统安装的全部字体，并支持搜索。
+        let font_items = crate::views::fonts::items(cx.text_system().all_font_names());
+        let font_select = cx.new(|cx| {
+            SelectState::new(
+                SearchableVec::new(font_items.clone()),
+                Some(crate::views::fonts::selected_index(
+                    &font_items,
+                    crate::constants::DEFAULT_FONT_FAMILY,
+                )),
+                window,
+                cx,
+            )
+            // 开启搜索框：系统字体通常有几百个，需要按名称过滤。
+            .searchable(true)
+        });
+        let font_subscription = cx.subscribe_in(
+            &font_select,
+            window,
+            |this, _, event: &SelectEvent<SearchableVec<String>>, window, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event {
+                    let family = crate::views::fonts::family_from(value);
+                    this.set_font_family(family, window, cx);
+                }
+            },
+        );
         let mut filter_subscriptions = Vec::new();
         filter_subscriptions.push(cx.subscribe(
             &filter_status_select,
@@ -374,11 +406,15 @@ impl Workspace {
             filter_priority_select,
             filter_group_select,
             filter_tag_select,
+            font_select,
+            font_items,
+            _font_subscription: font_subscription,
             selected_id: None,
             expanded_steps: HashSet::new(),
             detail: None,
             detail_width: DETAIL_DEFAULT_WIDTH,
             detail_drag_origin: None,
+            sidebar_drag_origin: None,
             detail_focus: cx.focus_handle(),
             create: None,
             filter_open: false,
@@ -408,6 +444,8 @@ impl Workspace {
         }
         crate::i18n::set_locale(&self.state.language);
         self.last_persisted = Some(PersistedUi::from_state(&self.state));
+        // 持久化的字体在构造之后才应用到状态，这里把下拉选中项同步过去。
+        self.sync_font_select(window, cx);
         self.host = Some(host);
         if let Some(host) = &self.host {
             host.set_log_level(&self.state.log_level);
@@ -423,6 +461,31 @@ impl Workspace {
     pub fn with_start_page(mut self, page: Page) -> Self {
         self.state.page = page;
         self
+    }
+
+    /// 拖动侧边栏：按鼠标位置更新菜单宽度。
+    fn drag_sidebar_to(&mut self, event: &gpui_kit::MouseMoveEvent, cx: &mut Context<Self>) {
+        if event.pressed_button != Some(MouseButton::Left) {
+            return;
+        }
+        let Some((origin_x, origin_width)) = self.sidebar_drag_origin else {
+            return;
+        };
+        let delta = f32::from(event.position.x) - origin_x;
+        let width = (origin_width + delta).clamp(
+            crate::constants::SIDEBAR_MIN_WIDTH,
+            crate::constants::SIDEBAR_MAX_WIDTH,
+        );
+        self.state.sidebar_width = Some(width.round() as u16);
+        cx.notify();
+    }
+
+    /// 把当前字体族同步到字体下拉的选中项。
+    pub(crate) fn sync_font_select(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let index = crate::views::fonts::selected_index(&self.font_items, &self.state.font_family);
+        self.font_select.update(cx, |state, cx| {
+            state.set_selected_index(Some(index), window, cx);
+        });
     }
 
     /// 当前页面下可见的任务（已应用搜索与筛选，已排序）。
@@ -1399,7 +1462,21 @@ impl Render for Workspace {
             .rounded_br(window_radii.bottom_right)
             .overflow_hidden()
             .bg(background.opacity(root_alpha))
-            .text_color(cx.theme().foreground);
+            .text_color(cx.theme().foreground)
+            // 侧边栏拖动：在根节点上跟踪鼠标移动，指针离开手柄后仍能收到事件。
+            .on_mouse_move(
+                cx.listener(|this, event: &gpui_kit::MouseMoveEvent, _, cx| {
+                    this.drag_sidebar_to(event, cx);
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.sidebar_drag_origin.take().is_some() {
+                        cx.notify();
+                    }
+                }),
+            );
 
         if let Some(path) = self.background_render_image.clone() {
             let opacity =

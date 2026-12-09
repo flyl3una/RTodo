@@ -4,6 +4,7 @@ pub mod collections;
 pub mod create_dialog;
 pub mod detail;
 pub mod filters;
+pub mod fonts;
 pub mod group_select;
 pub mod header;
 pub mod settings;

@@ -1517,6 +1517,11 @@ settings:
     zh-CN: 主题色
     zh-TW: 主題色
     ja: テーマカラー
+  fontSystem:
+    en: System default
+    zh-CN: 系统默认
+    zh-TW: 系統預設
+    ja: システムフォント
   developerMode:
     en: Developer Mode
     zh-CN: 开发模式
@@ -1527,10 +1532,15 @@ settings:
     zh-CN: 展示模式
     zh-TW: 展示模式
     ja: 表示モード
-  densityComfortable:
-    en: Comfortable
+  densityLoose:
+    en: Loose
     zh-CN: 宽松
     zh-TW: 寬鬆
+    ja: ゆったり
+  densityComfortable:
+    en: Comfortable
+    zh-CN: 舒适
+    zh-TW: 舒適
     ja: 標準
   densityCompact:
     en: Compact
@@ -1855,8 +1865,8 @@ messages:
     ja: コンパクトモードに切り替えました
   densityComfortable:
     en: Switched to comfortable mode
-    zh-CN: 已切换到宽松模式
-    zh-TW: 已切換到寬鬆模式
+    zh-CN: 已切换到舒适模式
+    zh-TW: 已切換到舒適模式
     ja: 標準モードに切り替えました
   closeBehaviorDirect:
     en: Close behavior set to close directly

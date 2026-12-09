@@ -1,9 +1,9 @@
 //! 设置页：应用、快捷键、数据、日志、关于 5 个标签页。
 
 use crate::constants::{
-    DEFAULT_FONT_FAMILY, DEFAULT_SHORTCUT, FONT_FALLBACK_LABEL, LOG_LEVEL_PRESETS,
-    LOG_ROLLING_PRESETS, MIN_LOG_RETENTION_DAYS, PERCENT_SUFFIX, SHORTCUT_PRESETS,
-    SLIDER_TRACK_WIDTH, THEME_COLOR_PRESETS, UNIT_PX, VALUE_LABEL_WIDTH,
+    DEFAULT_SHORTCUT, LOG_LEVEL_PRESETS, LOG_ROLLING_PRESETS, MIN_LOG_RETENTION_DAYS,
+    PERCENT_SUFFIX, SHORTCUT_PRESETS, SLIDER_TRACK_WIDTH, THEME_COLOR_PRESETS, UNIT_PX,
+    VALUE_LABEL_WIDTH,
 };
 use crate::i18n::t;
 use crate::state::{BackgroundMaterial, Density, SettingsTab, ThemePreference};
@@ -14,7 +14,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::color_picker::ColorSelect;
 use gpui_kit::component::input::NumberInput;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::select::Select;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -276,35 +276,10 @@ impl Workspace {
             ));
         }
 
-        let selected_font = FONT_OPTIONS
-            .iter()
-            .find(|(value, _)| *value == self.state.font_family)
-            .map(|(_, label)| *label)
-            .unwrap_or(FONT_FALLBACK_LABEL);
-        let selected_font_value = self.state.font_family.clone();
-        let weak = cx.entity().downgrade();
-        let font_options = app_button(cx, "font-select")
-            .small()
-            .outline()
-            .label(selected_font)
-            .dropdown_menu(move |menu, _, _| {
-                let mut menu = menu;
-                for (value, label) in FONT_OPTIONS {
-                    let weak = weak.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(label)
-                            .checked(selected_font_value == value)
-                            .on_click(move |_, window, cx| {
-                                if let Some(workspace) = weak.upgrade() {
-                                    workspace.update(cx, |this, cx| {
-                                        this.set_font_family(value.to_string(), window, cx);
-                                    });
-                                }
-                            }),
-                    );
-                }
-                menu
-            });
+        // 字体选择：可搜索的下拉，列出系统已安装的全部字体。
+        let font_options = Select::new(&self.font_select)
+            .search_placeholder(t("common.searchPlaceholder"))
+            .w(px(260.0));
 
         let size_options = h_flex()
             .gap_2()
@@ -445,17 +420,6 @@ impl Workspace {
                                 if let Some(host) = &this.host {
                                     host.set_close_to_tray(*checked);
                                 }
-                                cx.notify();
-                            })),
-                    ))
-                    .child(row(
-                        cx,
-                        t("settings.developerMode"),
-                        None,
-                        Switch::new("switch-developer")
-                            .checked(self.state.developer_mode)
-                            .on_change(cx.listener(|this, checked, _, cx| {
-                                this.state.developer_mode = *checked;
                                 cx.notify();
                             })),
                     ))
@@ -785,15 +749,6 @@ impl Workspace {
             .into_any_element()
     }
 }
-
-const FONT_OPTIONS: [(&str, &str); 6] = [
-    (DEFAULT_FONT_FAMILY, "系统默认"),
-    ("Segoe UI", "Segoe UI"),
-    ("Microsoft YaHei", "微软雅黑"),
-    ("Noto Sans SC", "Noto Sans SC"),
-    ("Inter", "Inter"),
-    ("PingFang SC", "PingFang SC"),
-];
 
 /// 数据路径占位文本。
 const DATA_PATH_PLACEHOLDER: &str = "/data/rtodo.db（尚未接入）";

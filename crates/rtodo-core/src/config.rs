@@ -211,6 +211,9 @@ pub struct UiState {
     /// 侧边栏是否收起。
     #[serde(default)]
     pub sidebar_collapsed: bool,
+    /// 侧边栏自定义宽度（px）；为空时按当前密度取默认值。
+    #[serde(default)]
+    pub sidebar_width: Option<u16>,
     /// 界面字体族。
     #[serde(default = "default_font_family")]
     pub font_family: String,
@@ -320,6 +323,7 @@ impl Default for UiState {
             view_mode: default_view_mode(),
             accent: default_accent(),
             sidebar_collapsed: false,
+            sidebar_width: None,
             font_family: default_font_family(),
             font_size: default_font_size(),
             corner_radius: default_corner_radius(),

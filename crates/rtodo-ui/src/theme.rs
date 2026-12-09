@@ -331,11 +331,17 @@ pub fn apply_state(cx: &mut App, state: &UiState, mut window: Option<&mut Window
         // 自定义标题栏与窗口边框：跟随界面主题，而不是 gpui-kit 的默认灰。
         // 标题栏与侧边栏同色同透明度，使顶部条与左侧栏连成一体。
         let sidebar_alpha = state.background_material.sidebar_alpha() * alpha;
-        let title_bar = state
-            .surface_color
+        // 侧边栏同样纳入「背景色 / 前景色」设置：优先用背景色，
+        // 其次前景色，都没设置时才回落到主题默认的侧边栏色。
+        let sidebar_base = state
+            .background_color
+            .or(state.surface_color)
             .map(color)
             .unwrap_or_else(|| color(palette.sidebar));
-        theme.colors.title_bar = title_bar.opacity(sidebar_alpha);
+        // 标题栏与侧边栏同源，避免只设置背景色时顶部与左侧出现色差。
+        theme.colors.title_bar = sidebar_base.opacity(sidebar_alpha);
+        theme.colors.sidebar = sidebar_base;
+        theme.colors.sidebar_border = color(palette.sidebar_border);
         theme.colors.title_bar_border = color(palette.border);
         theme.colors.window_border = color(palette.border);
 

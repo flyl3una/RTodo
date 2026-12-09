@@ -35,6 +35,8 @@ pub struct PersistedUi {
     pub accent: String,
     /// 侧边栏是否收起。
     pub sidebar_collapsed: bool,
+    /// 侧边栏自定义宽度（px）。
+    pub sidebar_width: Option<u16>,
     /// 字体族。
     pub font_family: String,
     /// 字号。
@@ -93,6 +95,7 @@ impl PersistedUi {
             view_mode: state.view_mode.as_code().to_string(),
             accent: hex(state.theme_color),
             sidebar_collapsed: state.sidebar_collapsed,
+            sidebar_width: state.sidebar_width,
             font_family: state.font_family.clone(),
             font_size: state.font_size,
             corner_radius: state.corner_radius,
@@ -124,6 +127,7 @@ impl PersistedUi {
         state.view_mode = ViewMode::from_code(&self.view_mode);
         state.theme_color = parse_hex(&self.accent).unwrap_or(state.theme_color);
         state.sidebar_collapsed = self.sidebar_collapsed;
+        state.sidebar_width = self.sidebar_width;
         state.font_family = self.font_family.clone();
         state.font_size = self.font_size;
         state.corner_radius = self.corner_radius;

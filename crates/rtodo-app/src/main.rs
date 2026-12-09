@@ -58,7 +58,7 @@ fn main() {
         Some(runtime.log_reload.clone()),
     );
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(rtodo_ui::assets::RtodoAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
 

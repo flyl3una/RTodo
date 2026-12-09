@@ -1,4 +1,4 @@
-﻿//! 左侧导航栏：快速视图、任务组、标签与底部入口。
+//! 左侧导航栏：快速视图、任务组、标签与底部入口。
 
 use crate::constants::{
     MAX_OPACITY, MIN_APP_OPACITY, SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_COMFORTABLE,
@@ -14,17 +14,23 @@ use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, label::Label, v_flex, ActiveTheme as _, Icon, StyledExt as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{div, px, AnyElement, Context, SharedString};
+use gpui_kit::{div, img, px, AnyElement, Context, MouseButton, ObjectFit, SharedString};
 
 impl Workspace {
     /// 渲染侧边栏。
     pub(crate) fn render_sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
         let collapsed = self.state.sidebar_collapsed;
-        let expanded_width = match self.state.density {
+        let density_width = match self.state.density {
             crate::state::Density::Loose => SIDEBAR_WIDTH_LOOSE,
             crate::state::Density::Comfortable => SIDEBAR_WIDTH_COMFORTABLE,
             crate::state::Density::Compact => SIDEBAR_WIDTH_COMPACT,
         };
+        // 用户拖动过就用自己的宽度，否则跟随密度预设。
+        let expanded_width = self
+            .state
+            .sidebar_width
+            .map(f32::from)
+            .unwrap_or(density_width);
         let width = if collapsed {
             SIDEBAR_WIDTH_COLLAPSED
         } else {
@@ -190,13 +196,9 @@ impl Workspace {
                     })
                     .hover(move |this| this.bg(accent))
                     .on_click(cx.listener(move |this, _, window, cx| this.go_to(page, window, cx)))
-                    .when(collapsed, {
+                    .tooltip({
                         let name = SharedString::from(group.name.clone());
-                        move |this| {
-                            this.tooltip(move |window, cx| {
-                                Tooltip::new(name.clone()).build(window, cx)
-                            })
-                        }
+                        move |window, cx| Tooltip::new(name.clone()).build(window, cx)
                     })
                     .child(if icon.is_empty() || icon.is_ascii() {
                         dot(color, 8.0).into_any_element()
@@ -213,8 +215,9 @@ impl Workspace {
                     })
                     .when(!collapsed, |this| {
                         this.child(
-                            div().flex_1().text_sm().child(
+                            div().flex_1().min_w(px(0.0)).text_sm().child(
                                 Label::new(group.name.clone())
+                                    .truncate()
                                     .line_height(px(34.0))
                                     .text_color(if active { theme::accent() } else { sidebar_fg }),
                             ),
@@ -295,19 +298,16 @@ impl Workspace {
                     })
                     .hover(move |this| this.bg(accent))
                     .on_click(cx.listener(move |this, _, window, cx| this.go_to(page, window, cx)))
-                    .when(collapsed, {
+                    .tooltip({
                         let name = SharedString::from(tag.name.clone());
-                        move |this| {
-                            this.tooltip(move |window, cx| {
-                                Tooltip::new(name.clone()).build(window, cx)
-                            })
-                        }
+                        move |window, cx| Tooltip::new(name.clone()).build(window, cx)
                     })
                     .child(dot(color, 7.0))
                     .when(!collapsed, |this| {
                         this.child(
-                            div().flex_1().text_sm().child(
+                            div().flex_1().min_w(px(0.0)).text_sm().child(
                                 Label::new(tag.name.clone())
+                                    .truncate()
                                     .line_height(px(32.0))
                                     .text_color(if active { theme::accent() } else { sidebar_fg }),
                             ),
@@ -378,6 +378,7 @@ impl Workspace {
             );
 
         v_flex()
+            .relative()
             .w(px(width))
             .flex_shrink_0()
             .h_full()
@@ -425,18 +426,28 @@ impl Workspace {
                                     .gap_2()
                                     .items_center()
                                     .child(
-                                        div()
+                                        // 使用应用 logo，而不是纯色字母占位。
+                                        // 万一资源加载失败，退回原来的字母方块，避免出现空白。
+                                        img(crate::assets::APP_ICON_PATH)
+                                            .flex_shrink_0()
                                             .w(px(24.0))
                                             .h(px(24.0))
-                                            .rounded(px(7.0))
-                                            .bg(theme::accent())
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .text_xs()
-                                            .font_bold()
-                                            .text_color(theme::color(0xFFFFFF))
-                                            .child("R"),
+                                            .object_fit(ObjectFit::Contain)
+                                            .with_fallback(move || {
+                                                div()
+                                                    .w(px(24.0))
+                                                    .h(px(24.0))
+                                                    .rounded(px(7.0))
+                                                    .bg(theme::accent())
+                                                    .flex()
+                                                    .items_center()
+                                                    .justify_center()
+                                                    .text_xs()
+                                                    .font_bold()
+                                                    .text_color(theme::color(0xFFFFFF))
+                                                    .child("R")
+                                                    .into_any_element()
+                                            }),
                                     )
                                     .child(
                                         div()
@@ -484,6 +495,10 @@ impl Workspace {
             )
             .child(div().h(px(1.0)).w_full().bg(sidebar_border))
             .child(footer)
+            // 放在最后，保证拖动手柄在其它子元素之上（绝对定位不会占布局）。
+            .when(!collapsed, |this| {
+                this.child(self.render_sidebar_resize_handle(width, cx))
+            })
             .into_any_element()
     }
 
@@ -525,11 +540,9 @@ impl Workspace {
             })
             .hover(move |this| this.bg(accent))
             .on_click(cx.listener(move |this, _, window, cx| this.go_to(page, window, cx)))
-            .when(collapsed, {
+            .tooltip({
                 let text = label.clone();
-                move |this| {
-                    this.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
-                }
+                move |window, cx| Tooltip::new(text.clone()).build(window, cx)
             })
             .child(Icon::new(icon).size(px(16.0)).text_color(if active {
                 theme::accent()
@@ -538,8 +551,9 @@ impl Workspace {
             }))
             .when(!collapsed, |this| {
                 this.child(
-                    div().flex_1().text_sm().child(
+                    div().flex_1().min_w(px(0.0)).text_sm().child(
                         Label::new(label.clone())
+                            .truncate()
                             .line_height(px(34.0))
                             .text_color(if active { theme::accent() } else { sidebar_fg }),
                     ),
@@ -556,6 +570,30 @@ impl Workspace {
                     )
                 })
             })
+            .into_any_element()
+    }
+
+    /// 侧边栏右边缘的拖动条：按住拖动可调整菜单宽度。
+    ///
+    /// 这里只记录拖动起点；宽度更新放在 `Workspace::render` 的根节点上，
+    /// 因为 GPUI 的鼠标移动监听按命中区域分发——指针一旦离开这条 6px
+    /// 的手柄，手柄上的监听就收不到后续移动事件了。
+    fn render_sidebar_resize_handle(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("sidebar-resize-handle")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right(px(-3.0))
+            .w(px(6.0))
+            .cursor_col_resize()
+            .hover(move |this| this.bg(theme::accent().opacity(0.35)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, _| {
+                    this.sidebar_drag_origin = Some((f32::from(event.position.x), width));
+                }),
+            )
             .into_any_element()
     }
 }

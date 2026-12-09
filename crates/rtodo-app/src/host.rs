@@ -55,6 +55,7 @@ impl AppHost for RtodoHost {
             view_mode: config.ui.view_mode.clone(),
             accent: config.ui.accent.clone(),
             sidebar_collapsed: config.ui.sidebar_collapsed,
+            sidebar_width: config.ui.sidebar_width,
             font_family: config.ui.font_family.clone(),
             font_size: config.ui.font_size,
             corner_radius: config.ui.corner_radius,
@@ -103,6 +104,7 @@ impl AppHost for RtodoHost {
         config.ui.view_mode = ui.view_mode.clone();
         config.ui.accent = ui.accent.clone();
         config.ui.sidebar_collapsed = ui.sidebar_collapsed;
+        config.ui.sidebar_width = ui.sidebar_width;
         config.ui.font_family = ui.font_family.clone();
         config.ui.font_size = ui.font_size;
         config.ui.corner_radius = ui.corner_radius;
