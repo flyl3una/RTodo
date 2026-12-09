@@ -166,17 +166,23 @@ impl TodoStore {
         filter: &FilterState,
         timestamp: chrono::NaiveDateTime,
     ) -> Vec<&Todo> {
+        // 任务组/标签页只按归属过滤：不叠加其他筛选条件，
+        // 且已完成任务保留（列表用删除线区分），避免“选中组后任务莫名消失”。
+        let scoped = matches!(page, Page::Group(_) | Page::Tag(_));
         let mut todos: Vec<&Todo> = self
             .todos
             .iter()
             .filter(|todo| todo.matches_page(page, timestamp))
-            .filter(|todo| match page {
-                Page::AllTodos => true,
-                Page::Completed => todo.status.is_done(),
-                _ => !todo.status.is_done(),
+            .filter(|todo| {
+                scoped
+                    || match page {
+                        Page::AllTodos => true,
+                        Page::Completed => todo.status.is_done(),
+                        _ => !todo.status.is_done(),
+                    }
             })
             .filter(|todo| todo.matches_search(search))
-            .filter(|todo| filter.matches(todo))
+            .filter(|todo| scoped || filter.matches(todo))
             .collect();
         crate::state::sort_todo_refs(&mut todos);
         todos
@@ -184,13 +190,18 @@ impl TodoStore {
 
     /// 指定页面的任务数量（不受搜索与筛选影响）。
     pub fn count_for(&self, page: Page, timestamp: chrono::NaiveDateTime) -> usize {
+        // 与 `visible` 保持一致：任务组/标签页统计时也包含已完成任务。
+        let scoped = matches!(page, Page::Group(_) | Page::Tag(_));
         self.todos
             .iter()
             .filter(|todo| todo.matches_page(page, timestamp))
-            .filter(|todo| match page {
-                Page::AllTodos => true,
-                Page::Completed => todo.status.is_done(),
-                _ => !todo.status.is_done(),
+            .filter(|todo| {
+                scoped
+                    || match page {
+                        Page::AllTodos => true,
+                        Page::Completed => todo.status.is_done(),
+                        _ => !todo.status.is_done(),
+                    }
             })
             .count()
     }
@@ -247,5 +258,47 @@ mod tests {
 
         let visible = store.visible(Page::Important, "", &FilterState::default(), now());
         assert!(visible.iter().any(|todo| todo.id == 2));
+    }
+
+    /// 任务组页应包含已完成任务（用删除线区分），不能隐藏。
+    #[test]
+    fn group_page_keeps_completed_todos() {
+        let store = TodoStore::load(&MockBackend::new());
+        // 示例数据里 id=4 是已完成任务，属于任务组 2。
+        let visible = store.visible(Page::Group(2), "", &FilterState::default(), now());
+        assert!(visible.iter().any(|todo| todo.id == 4));
+    }
+
+    /// 任务组页只按归属过滤，不叠加筛选条件。
+    #[test]
+    fn group_page_ignores_other_filters() {
+        let store = TodoStore::load(&MockBackend::new());
+        let filter = FilterState {
+            // 这个优先级在该任务组里没有匹配项，若生效就会把列表清空。
+            priority: Some(crate::state::Priority::Urgent),
+            ..Default::default()
+        };
+
+        let visible = store.visible(Page::Group(2), "", &filter, now());
+        assert!(!visible.is_empty());
+        assert!(visible.iter().all(|todo| todo.group_id == Some(2)));
+    }
+
+    /// 标签页同样保留已完成任务。
+    #[test]
+    fn tag_page_keeps_completed_todos() {
+        let store = TodoStore::load(&MockBackend::new());
+        let visible = store.visible(Page::Tag(4), "", &FilterState::default(), now());
+        assert!(visible.iter().any(|todo| todo.id == 4));
+    }
+
+    /// 侧边栏计数与列表保持一致：任务组页也统计已完成任务。
+    #[test]
+    fn group_count_matches_visible_list() {
+        let store = TodoStore::load(&MockBackend::new());
+        let page = Page::Group(2);
+        let visible = store.visible(page, "", &FilterState::default(), now());
+        assert_eq!(store.count_for(page, now()), visible.len());
+        assert!(visible.iter().any(|todo| todo.id == 4));
     }
 }

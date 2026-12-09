@@ -1,4 +1,4 @@
-//! 左侧导航栏：快速视图、任务组、标签与底部入口。
+﻿//! 左侧导航栏：快速视图、任务组、标签与底部入口。
 
 use crate::constants::{
     MAX_OPACITY, MIN_APP_OPACITY, SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_COMFORTABLE,
@@ -189,7 +189,7 @@ impl Workspace {
                         this.bg(theme::accent().opacity(0.14)).font_bold()
                     })
                     .hover(move |this| this.bg(accent))
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to(page, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.go_to(page, window, cx)))
                     .when(collapsed, {
                         let name = SharedString::from(group.name.clone());
                         move |this| {
@@ -294,7 +294,7 @@ impl Workspace {
                         this.bg(theme::accent().opacity(0.14)).font_bold()
                     })
                     .hover(move |this| this.bg(accent))
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to(page, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.go_to(page, window, cx)))
                     .when(collapsed, {
                         let name = SharedString::from(tag.name.clone());
                         move |this| {
@@ -524,7 +524,7 @@ impl Workspace {
                 this.bg(theme::accent().opacity(0.14)).font_bold()
             })
             .hover(move |this| this.bg(accent))
-            .on_click(cx.listener(move |this, _, _, cx| this.go_to(page, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| this.go_to(page, window, cx)))
             .when(collapsed, {
                 let text = label.clone();
                 move |this| {

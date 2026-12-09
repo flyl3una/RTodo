@@ -82,68 +82,67 @@ impl Workspace {
         let hover_bg = cx.theme().list_hover;
 
         // 左侧内容：上标题、中描述、下元信息。
-        let mut content =
-            v_flex().flex_1().min_w(px(0.0)).gap_1().child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(
+        let mut content = v_flex().flex_1().min_w(px(0.0)).gap_1().child(
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    div()
+                        .id(("todo-title", id as u64))
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_sm()
+                        .font_bold()
+                        .text_color(title_color)
+                        .when(done, |this| this.line_through())
+                        .cursor_pointer()
+                        .hover(move |this| this.text_color(theme::accent()))
+                        // 不在这里单独处理点击：外层行已有 on_click，
+                        // 这里再加一个会让一次点击既打开又立即关闭抽屉。
+                        // 点击标题会冒泡到整行，与点击描述/元信息等效。
+                        .child(
+                            Label::new(todo.title.clone())
+                                .truncate()
+                                .text_color(title_color),
+                        ),
+                )
+                .when(steps_total > 0, |this| {
+                    this.child(
                         div()
-                            .id(("todo-title", id as u64))
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_sm()
-                            .font_bold()
-                            .text_color(title_color)
-                            .when(done, |this| this.line_through())
+                            .id(("steps-toggle", id as u64))
+                            .h(px(22.0))
+                            .px_2()
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .bg(cx.theme().muted)
+                            .text_xs()
+                            .line_height(relative(1.0))
+                            .text_color(muted)
                             .cursor_pointer()
-                            .hover(move |this| this.text_color(theme::accent()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.todo_clicked(id, window, cx)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                if this.expanded_steps.contains(&id) {
+                                    this.expanded_steps.remove(&id);
+                                } else {
+                                    this.expanded_steps.insert(id);
+                                }
+                                cx.notify();
                             }))
                             .child(
-                                Label::new(todo.title.clone())
-                                    .truncate()
-                                    .text_color(title_color),
-                            ),
+                                Icon::new(if expanded {
+                                    IconName::ChevronDown
+                                } else {
+                                    IconName::ChevronRight
+                                })
+                                .size(px(12.0)),
+                            )
+                            .child(SharedString::from(format!("{steps_done}/{steps_total}"))),
                     )
-                    .when(steps_total > 0, |this| {
-                        this.child(
-                            div()
-                                .id(("steps-toggle", id as u64))
-                                .h(px(22.0))
-                                .px_2()
-                                .rounded_full()
-                                .flex()
-                                .items_center()
-                                .gap_1()
-                                .bg(cx.theme().muted)
-                                .text_xs()
-                                .line_height(relative(1.0))
-                                .text_color(muted)
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    if this.expanded_steps.contains(&id) {
-                                        this.expanded_steps.remove(&id);
-                                    } else {
-                                        this.expanded_steps.insert(id);
-                                    }
-                                    cx.notify();
-                                }))
-                                .child(
-                                    Icon::new(if expanded {
-                                        IconName::ChevronDown
-                                    } else {
-                                        IconName::ChevronRight
-                                    })
-                                    .size(px(12.0)),
-                                )
-                                .child(SharedString::from(format!("{steps_done}/{steps_total}"))),
-                        )
-                    }),
-            );
+                }),
+        );
 
         if !todo.notes.is_empty() {
             content = content.child(

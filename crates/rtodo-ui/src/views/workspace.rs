@@ -1067,9 +1067,17 @@ impl Workspace {
     }
 
     /// 切换页面。
-    pub(crate) fn go_to(&mut self, page: Page, cx: &mut Context<Self>) {
+    pub(crate) fn go_to(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.state.page = page;
         self.pending_delete = None;
+
+        // 任务组/标签页只按归属过滤、不叠加其他筛选条件，
+        // 因此切入时清空筛选栏，避免下拉框显示的条件与列表结果不一致。
+        if matches!(page, Page::Group(_) | Page::Tag(_)) && !self.state.filter.is_empty() {
+            self.state.filter.reset();
+            self.reset_filter_selects(window, cx);
+        }
+
         cx.notify();
     }
 
