@@ -57,6 +57,15 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
 
+      - name: Cargo.lock is up to date
+        shell: bash
+        run: |
+          if ! cargo metadata --locked --format-version 1 > /dev/null 2>&1; then
+            echo "::error::Cargo.lock 与 Cargo.toml 不同步"
+            echo "通常是修改了版本号却没更新锁文件，请在本地执行：cargo update --workspace"
+            exit 1
+          fi
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 

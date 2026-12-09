@@ -6711,7 +6711,7 @@ dependencies = [
 
 [[package]]
 name = "rtodo-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6731,7 +6731,7 @@ dependencies = [
 
 [[package]]
 name = "rtodo-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "csv",
@@ -6754,7 +6754,7 @@ dependencies = [
 
 [[package]]
 name = "rtodo-platform"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "auto-launch",
@@ -6770,7 +6770,7 @@ dependencies = [
 
 [[package]]
 name = "rtodo-ui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "embed-resource",
